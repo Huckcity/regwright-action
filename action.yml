@@ -1,0 +1,36 @@
+name: Setup Regwright
+description: Install Regwright, the engine that runs Stata .do files without Stata, and put `regwright` on the PATH.
+branding: { icon: play, color: red }
+inputs:
+  version:
+    description: Release to install (e.g. v0.1.0), or "latest".
+    default: latest
+  licence:
+    description: Regwright CI/Server licence key (pass a secret). Without one, Regwright Free (up to 1,000 observations).
+    required: false
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        RW_VERSION: ${{ inputs.version }}
+        RW_LICENSE: ${{ inputs.licence }}
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        case "${RUNNER_OS}-${RUNNER_ARCH}" in
+          Linux-X64) asset=regwright-linux-x86_64 ;;
+          Linux-ARM64) asset=regwright-linux-aarch64 ;;
+          macOS-ARM64) asset=regwright-macos-arm64 ;;
+          macOS-X64) asset=regwright-macos-x86_64 ;;
+          Windows-X64) asset=regwright-windows-x86_64.exe ;;
+          *) echo "unsupported runner ${RUNNER_OS}-${RUNNER_ARCH}"; exit 1 ;;
+        esac
+        dir="$RUNNER_TOOL_CACHE/regwright/bin"; mkdir -p "$dir"
+        if [ "$RW_VERSION" = latest ]; then url="https://github.com/Huckcity/regwright/releases/latest/download/$asset";
+        else url="https://github.com/Huckcity/regwright/releases/download/$RW_VERSION/$asset"; fi
+        out="$dir/regwright"; [ "${RUNNER_OS}" = Windows ] && out="$dir/regwright.exe"
+        curl -fsSL -o "$out" "$url"; chmod +x "$out"
+        echo "$dir" >> "$GITHUB_PATH"
+        if [ -n "$RW_LICENSE" ]; then echo "::add-mask::$RW_LICENSE"; echo "REGWRIGHT_LICENSE=$RW_LICENSE" >> "$GITHUB_ENV"; fi
+        "$out" --version
